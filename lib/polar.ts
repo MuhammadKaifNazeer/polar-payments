@@ -10,6 +10,9 @@ export const polar = createPolar({
   environment: env.POLAR_SERVER,
 })
 
+/** Product used by the primary "Pro" call-to-action. */
+export const DEFAULT_CHECKOUT_PRODUCT_ID = env.POLAR_PRODUCT_IDS[0]
+
 /**
  * Only product IDs configured through `POLAR_PRODUCT_IDS` may be purchased,
  * so clients can never start a checkout for an arbitrary product.
