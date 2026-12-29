@@ -1,6 +1,7 @@
 import "server-only"
 
 import { and, desc, eq, inArray } from "drizzle-orm"
+import { io } from "next/cache"
 import { cache } from "react"
 
 import { auth } from "@/auth"
@@ -31,6 +32,12 @@ export type CurrentUser = {
  * Wrapped in React `cache` so multiple calls in one request hit the DB once.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  // With Cache Components and Partial Prefetching, headers()/cookies() can
+  // resolve during runtime prerendering. Reading a session without a cookie
+  // makes Auth.js generate a CSRF token via crypto.getRandomValues(), which is
+  // rejected while prerendering. Suspend prerendering before touching auth().
+  await io()
+
   const session = await auth()
 
   if (!session?.user?.id) {
