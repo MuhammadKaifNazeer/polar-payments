@@ -9,6 +9,7 @@ import { signIn, signOut } from "@/auth"
 import { db } from "@/db"
 import { users } from "@/db/schema"
 import { loginSchema, registerSchema } from "@/lib/validations/auth"
+import { resolveSafeRedirectPath } from "@/lib/redirects"
 
 export type AuthFormState = {
   error?: string
@@ -16,16 +17,6 @@ export type AuthFormState = {
 }
 
 const BCRYPT_ROUNDS = 12
-
-function resolveRedirectTarget(value: FormDataEntryValue | null): string {
-  if (typeof value !== "string") {
-    return "/dashboard"
-  }
-  if (!value.startsWith("/") || value.startsWith("//")) {
-    return "/dashboard"
-  }
-  return value
-}
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -49,7 +40,7 @@ export async function loginAction(
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors }
   }
 
-  const redirectTo = resolveRedirectTarget(formData.get("callbackUrl"))
+  const redirectTo = resolveSafeRedirectPath(formData.get("callbackUrl"))
 
   try {
     await signIn("credentials", {
@@ -119,11 +110,13 @@ export async function registerAction(
     throw error
   }
 
+  const redirectTo = resolveSafeRedirectPath(formData.get("callbackUrl"))
+
   try {
     await signIn("credentials", {
       identifier: email,
       password,
-      redirectTo: "/dashboard",
+      redirectTo,
     })
     return {}
   } catch (error) {

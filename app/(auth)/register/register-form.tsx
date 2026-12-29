@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useActionState } from "react"
 
 import { FieldError } from "@/components/auth/field-error"
@@ -20,6 +21,11 @@ import { registerAction, type AuthFormState } from "@/lib/actions/auth"
 const initialState: AuthFormState = {}
 
 export function RegisterForm() {
+  const searchParams = useSearchParams()
+  const callbackUrl = searchParams.get("callbackUrl") ?? ""
+  const loginHref = callbackUrl
+    ? `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    : "/login"
   const [state, formAction, isPending] = useActionState(
     registerAction,
     initialState,
@@ -35,6 +41,7 @@ export function RegisterForm() {
       </CardHeader>
       <CardContent>
         <form action={formAction} className="grid gap-4" noValidate>
+          <input type="hidden" name="callbackUrl" value={callbackUrl} />
           <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input
@@ -92,7 +99,7 @@ export function RegisterForm() {
       </CardContent>
       <CardFooter className="justify-center text-sm text-muted-foreground">
         Already have an account?
-        <Link href="/login" className="ml-1 underline underline-offset-4">
+        <Link href={loginHref} className="ml-1 underline underline-offset-4">
           Sign in
         </Link>
       </CardFooter>

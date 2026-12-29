@@ -51,7 +51,7 @@ async function ProPlanAction() {
   if (!user) {
     return (
       <Link
-        href="/register"
+        href={`/register?callbackUrl=${encodeURIComponent("/checkout")}`}
         className={buttonVariants({ size: "lg", className: "w-full" })}
       >
         Get started with Pro

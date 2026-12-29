@@ -23,6 +23,9 @@ const initialState: AuthFormState = {}
 export function LoginForm() {
   const searchParams = useSearchParams()
   const callbackUrl = searchParams.get("callbackUrl") ?? ""
+  const registerHref = callbackUrl
+    ? `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    : "/register"
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState,
@@ -74,7 +77,7 @@ export function LoginForm() {
       <CardFooter className="justify-center text-sm text-muted-foreground">
         Don&apos;t have an account?
         <Link
-          href="/register"
+          href={registerHref}
           className="ml-1 underline underline-offset-4"
         >
           Sign up

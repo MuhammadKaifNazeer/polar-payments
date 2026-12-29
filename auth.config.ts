@@ -1,5 +1,7 @@
 import type { NextAuthConfig } from "next-auth"
 
+import { resolveSafeRedirectPath } from "@/lib/redirects"
+
 /**
  * Edge/proxy-safe Auth.js configuration.
  *
@@ -30,15 +32,22 @@ export const authConfig = {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = Boolean(auth?.user)
       const { pathname } = nextUrl
+      const requiresAuth =
+        pathname.startsWith("/dashboard") ||
+        pathname === "/checkout" ||
+        pathname.startsWith("/checkout/")
 
-      if (pathname.startsWith("/dashboard") && !isLoggedIn) {
+      if (requiresAuth && !isLoggedIn) {
         const loginUrl = new URL("/login", nextUrl)
         loginUrl.searchParams.set("callbackUrl", pathname)
         return Response.redirect(loginUrl)
       }
 
       if ((pathname === "/login" || pathname === "/register") && isLoggedIn) {
-        return Response.redirect(new URL("/dashboard", nextUrl))
+        const callbackUrl = resolveSafeRedirectPath(
+          nextUrl.searchParams.get("callbackUrl"),
+        )
+        return Response.redirect(new URL(callbackUrl, nextUrl))
       }
 
       return true
