@@ -12,15 +12,20 @@ import {
   type Plan,
   type SubscriptionStatus,
 } from "@/lib/plans"
-import { planForPolarProductId } from "@/lib/polar"
+import { planForPolarProductId, polar } from "@/lib/polar"
 
 type CustomerState = webhooks.WebhookCustomerStateChangedPayload["data"]
+
+export type SyncedEntitlement = {
+  plan: Plan
+  subscriptionStatus: SubscriptionStatus
+}
 
 const uuidSchema = z.uuid()
 
 function deriveEntitlement(
   activeSubscriptions: CustomerState["active_subscriptions"],
-): { plan: Plan; subscriptionStatus: SubscriptionStatus } {
+): SyncedEntitlement {
   let plan: Plan = "free"
   let hasActive = false
   let hasTrialing = false
@@ -65,7 +70,9 @@ function deriveEntitlement(
  * local row that is still marked active but no longer appears in the payload
  * is closed out. All writes are idempotent so webhook retries are safe.
  */
-export async function syncCustomerState(state: CustomerState): Promise<void> {
+export async function syncCustomerState(
+  state: CustomerState,
+): Promise<SyncedEntitlement | null> {
   const externalId = state.external_id
   const validExternalId =
     externalId && uuidSchema.safeParse(externalId).success ? externalId : null
@@ -87,7 +94,7 @@ export async function syncCustomerState(state: CustomerState): Promise<void> {
     console.warn(
       `[polar] No local user found for customer ${state.id} (external id: ${externalId ?? "none"})`,
     )
-    return
+    return null
   }
 
   const activeSubscriptions = state.active_subscriptions.filter((subscription) =>
@@ -139,15 +146,57 @@ export async function syncCustomerState(state: CustomerState): Promise<void> {
       ),
     )
 
-  const { plan, subscriptionStatus } = deriveEntitlement(activeSubscriptions)
+  const entitlement = deriveEntitlement(activeSubscriptions)
 
   await db
     .update(users)
     .set({
       polarCustomerId: state.id,
-      plan,
-      subscriptionStatus,
+      plan: entitlement.plan,
+      subscriptionStatus: entitlement.subscriptionStatus,
       updatedAt: now,
     })
     .where(eq(users.id, user.id))
+
+  return entitlement
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "statusCode" in error &&
+    (error as { statusCode?: unknown }).statusCode === 404
+  )
+}
+
+export type SyncCustomerResult =
+  | ({ status: "synced" } & SyncedEntitlement)
+  | { status: "not-found" }
+
+/**
+ * Pulls the customer's authoritative state from Polar instead of waiting for a
+ * webhook. Used when checkout redirects back and by the manual refresh action,
+ * so a delayed or missed delivery never leaves a paying user on the free plan.
+ */
+export async function syncCustomerFromPolar(
+  externalCustomerId: string,
+): Promise<SyncCustomerResult> {
+  let state: CustomerState
+
+  try {
+    state = await polar.customers.getStateExternal(externalCustomerId)
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      return { status: "not-found" }
+    }
+    throw error
+  }
+
+  const entitlement = await syncCustomerState(state)
+  if (!entitlement) {
+    return { status: "not-found" }
+  }
+
+  return { status: "synced", ...entitlement }
 }

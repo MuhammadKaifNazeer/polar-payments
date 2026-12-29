@@ -1,5 +1,6 @@
 import { CheckoutButton } from "@/components/billing/checkout-button"
-import { CheckoutReturnRefresh } from "@/components/billing/checkout-return-refresh"
+import { CheckoutReturnSync } from "@/components/billing/checkout-return-sync"
+import { RefreshPlanButton } from "@/components/billing/refresh-plan-button"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Card,
@@ -93,11 +94,11 @@ export async function DashboardContent({
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300"
         >
-          <CheckoutReturnRefresh />
+          <CheckoutReturnSync />
           <span>
             {entitlements.isPro
               ? "Payment received. Your Pro plan is now active."
-              : "Payment received. Your subscription will appear below as soon as Polar confirms it."}
+              : "Payment received. Confirming your subscription with Polar..."}
           </span>
         </div>
       ) : null}
@@ -180,9 +181,12 @@ export async function DashboardContent({
                 Manage billing
               </a>
             ) : (
-              <CheckoutButton productId={DEFAULT_CHECKOUT_PRODUCT_ID}>
-                Upgrade to Pro
-              </CheckoutButton>
+              <div className="grid w-full gap-1.5">
+                <CheckoutButton productId={DEFAULT_CHECKOUT_PRODUCT_ID}>
+                  Upgrade to Pro
+                </CheckoutButton>
+                <RefreshPlanButton />
+              </div>
             )}
           </CardFooter>
         </Card>
